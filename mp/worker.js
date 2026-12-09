@@ -29,7 +29,7 @@ async function progress(db, mid) {
   return P;
 }
 const GATE_HEAD = "(function(){var r=document.getElementById('mpx-root');if(!r)return;var css='#mpg{font-family:TildaSans,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#101a1f;color:#eef7f6;border-radius:24px;max-width:640px;margin:20px auto;padding:34px 24px;text-align:center;line-height:1.5}#mpg h1{font-size:36px;margin:8px 0;color:#fff}#mpg p{font-size:18px;color:#c4d8d6}#mpg .k{display:inline-block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#33d1b0;border:1px solid rgba(51,209,176,.45);border-radius:99px;padding:5px 12px}#mpg .au{color:#f6c453;font-size:15px}#mpg input{width:100%;max-width:340px;font-size:18px;padding:13px 15px;border-radius:12px;border:1px solid #2b4a52;background:#172a30;color:#fff;margin:10px 0}#mpg button{font-size:18px;font-weight:800;background:#33d1b0;color:#04241d;border:0;border-radius:14px;padding:14px 24px;cursor:pointer}#mpg .er{color:#ff6b5f}';var h='<style>'+css+'</style><div id=\"mpg\"><div class=\"k\">Тренажёр продаж</div><h1>МАСТЕР ПРОДАЖ</h1><div class=\"au\">Метод Константина Браво</div>';";
-const GATE_CLOSED = "h+='<p>Тренажёр открывается по личной ссылке-приглашению. Попросите ссылку у Константина и откройте её на этом устройстве.</p></div>';r.innerHTML=h;})();";
+const GATE_CLOSED = "h+='<p>Как вас зовут? Имя нужно один раз, чтобы сохранять ваш прогресс.</p><input id=\"mpg-n\" placeholder=\"Ваше имя\"><br><button id=\"mpg-b\">Начать тренировку</button><p class=\"er\" id=\"mpg-e\"></p></div>';r.innerHTML=h;var go=function(){var n=document.getElementById('mpg-n').value.trim();if(!n){document.getElementById('mpg-n').focus();return}fetch(window.MPX_API+'/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})}).then(function(x){return x.json()}).then(function(d){if(d.key){try{localStorage.setItem('mp_key',d.key)}catch(e){}location.reload()}else{document.getElementById('mpg-e').textContent=d.error||'Ошибка'}})};document.getElementById('mpg-b').onclick=go;document.getElementById('mpg-n').onkeydown=function(e){if(e.key==='Enter')go()};})();";
 const GATE_SETUP = "h+='<p>Первый вход. Создайте доступ владельца: вы станете администратором и сможете приглашать команду.</p><input id=\"mpg-n\" placeholder=\"Ваше имя\" value=\"Константин\"><br><button id=\"mpg-b\">Создать доступ владельца</button><p class=\"er\" id=\"mpg-e\"></p></div>';r.innerHTML=h;document.getElementById('mpg-b').onclick=function(){var n=document.getElementById('mpg-n').value.trim()||'Владелец';fetch(window.MPX_API+'/api/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})}).then(function(x){return x.json()}).then(function(d){if(d.key){try{localStorage.setItem('mp_key',d.key)}catch(e){}location.reload()}else{document.getElementById('mpg-e').textContent=d.error||'Ошибка'}})};})();";
 const GATE = (hasMembers) => GATE_HEAD + (hasMembers ? GATE_CLOSED : GATE_SETUP);
 export default {
@@ -50,6 +50,13 @@ export default {
       if (c.n > 0) return J({ error: 'Владелец уже создан' }, 403);
       const b = await req.json().catch(() => ({})), key = newKey(), now = Date.now();
       await db.prepare('INSERT INTO members (name, key, admin, active, created, last) VALUES (?, ?, 1, 1, ?, ?)').bind(String(b.name || 'Владелец').slice(0, 60), key, now, now).run();
+      return J({ key });
+    }
+    if (p === '/api/join' && req.method === 'POST') {
+      const b = await req.json().catch(() => ({})), name = String(b.name || '').trim().slice(0, 60);
+      if (!name) return J({ error: 'Укажите имя' }, 400);
+      const key = newKey(), now = Date.now();
+      await db.prepare('INSERT INTO members (name, key, admin, active, created, last) VALUES (?, ?, 0, 1, ?, ?)').bind(name, key, now, now).run();
       return J({ key });
     }
     const me = await who(db, req.headers.get('X-Key'));
